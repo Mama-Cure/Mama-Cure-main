@@ -11,6 +11,7 @@ import AppointmentHub from '@/components/AppointmentHub';
 import DocumentScanner from '@/components/DocumentScanner';
 import MedicationManagement from '@/components/MedicationManagement';
 import MedicationAlarm from '@/components/MedicationAlarm';
+import NutritionTracking from '@/components/NutritionTracking';
 import Onboarding from '@/components/Onboarding';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
@@ -188,6 +189,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute hasCompletedOnboarding={hasCompletedOnboarding}>
             <MedicationManagement />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/nutrition"
+        element={
+          <ProtectedRoute hasCompletedOnboarding={hasCompletedOnboarding}>
+            <NutritionTracking />
           </ProtectedRoute>
         }
       />

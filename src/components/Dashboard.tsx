@@ -162,6 +162,8 @@ export default function Dashboard() {
                     navigate('/scanner');
                   } else if (title === 'Appointment Search and Management') {
                     navigate('/appointments');
+                  } else if (title === 'Nutrition Tracking') {
+                    navigate('/nutrition');
                   } else {
                     setSelectedFeature(title);
                   }
