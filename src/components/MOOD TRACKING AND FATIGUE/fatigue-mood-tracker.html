@@ -1,0 +1,95 @@
+<section class="fm-tracker" data-fm-tracker aria-label="Fatigue and Mood Tracker">
+  <header class="fm-header">
+    <div>
+      <p class="fm-eyebrow">Daily Check-In</p>
+      <h2 class="fm-title">Mood &amp; Fatigue Pulse</h2>
+    </div>
+    <span class="fm-count" data-fm-count>0 logs</span>
+  </header>
+
+  <!-- Mood & Context -->
+  <div class="fm-card">
+    <div class="fm-card-top">
+      <span class="fm-label">Current Mood</span>
+      <span class="fm-badge" data-fm-selected-mood>Calm</span>
+    </div>
+
+    <div class="fm-mood-grid" data-fm-mood-grid role="radiogroup" aria-label="Mood states"></div>
+    <div class="fm-tags" data-fm-tags aria-label="Context tags"></div>
+  </div>
+
+  <!-- Physical & Mental Fatigue (0 - 10) -->
+  <div class="fm-card">
+    <div class="fm-scale-block">
+      <div class="fm-scale-header">
+        <label for="fm-physical-slider" class="fm-label">Physical Fatigue</label>
+        <span class="fm-pill" data-fm-physical-label>4 / 10 · Light</span>
+      </div>
+      <div class="fm-bar" data-fm-physical-bar aria-hidden="true"></div>
+      <input
+        id="fm-physical-slider"
+        data-fm-physical-slider
+        class="fm-slider"
+        type="range"
+        min="0"
+        max="10"
+        step="1"
+        value="4"
+      />
+      <div class="fm-hints">
+        <span>0 · Energized</span>
+        <span>5 · Moderate</span>
+        <span>10 · Exhausted</span>
+      </div>
+    </div>
+
+    <hr class="fm-divider" />
+
+    <div class="fm-scale-block">
+      <div class="fm-scale-header">
+        <label for="fm-mental-slider" class="fm-label">Mental Fatigue</label>
+        <span class="fm-pill" data-fm-mental-label>5 / 10 · Moderate</span>
+      </div>
+      <div class="fm-bar" data-fm-mental-bar aria-hidden="true"></div>
+      <input
+        id="fm-mental-slider"
+        data-fm-mental-slider
+        class="fm-slider"
+        type="range"
+        min="0"
+        max="10"
+        step="1"
+        value="5"
+      />
+      <div class="fm-hints">
+        <span>0 · Sharp</span>
+        <span>5 · Foggy</span>
+        <span>10 · Burnout</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Note & Save -->
+  <div class="fm-card fm-actions">
+    <label for="fm-note-input" class="fm-label">Note (optional)</label>
+    <input
+      id="fm-note-input"
+      data-fm-note
+      class="fm-input"
+      type="text"
+      maxlength="140"
+      placeholder="Add a quick note..."
+    />
+    <button type="button" class="fm-btn-primary" data-fm-save>Save Check-In</button>
+    <p class="fm-status" data-fm-status role="status" aria-live="polite"></p>
+  </div>
+
+  <!-- Recent Logs -->
+  <div class="fm-card">
+    <div class="fm-card-top">
+      <h3 class="fm-subtitle">Recent Check-Ins</h3>
+      <button type="button" class="fm-btn-secondary" data-fm-export>Export JSON</button>
+    </div>
+    <ul class="fm-history" data-fm-history></ul>
+  </div>
+</section>
