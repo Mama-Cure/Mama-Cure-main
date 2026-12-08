@@ -200,6 +200,15 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
+            <Route
+        path="/mood-fatigue"
+        element={
+          <ProtectedRoute hasCompletedOnboarding={hasCompletedOnboarding}>
+            <FatigueMoodTrackerScreen />
+          </ProtectedRoute>
+        }
+      />
+
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
