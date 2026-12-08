@@ -156,7 +156,9 @@ export default function Dashboard() {
                 type="button"
                 key={title}
                 onClick={() => {
-                  if (title === 'Medication Management') {
+                  if (title == 'Fatigue, Symptom and Mood Tracking'){
+                    navigate('/mood-fatigue);
+                  }else if (title === 'Medication Management') {
                     navigate('/medications');
                   } else if (title === 'AI Document Scanner') {
                     navigate('/scanner');
