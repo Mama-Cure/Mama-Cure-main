@@ -12,6 +12,7 @@ import DocumentScanner from '@/components/DocumentScanner';
 import MedicationManagement from '@/components/MedicationManagement';
 import MedicationAlarm from '@/components/MedicationAlarm';
 import NutritionTracking from '@/components/NutritionTracking';
+import FatigueMoodTrackerScreen from '@/components/MOOD TRACKING AND FATIGUE/FatigueMoodTrackerScreen';
 import Onboarding from '@/components/Onboarding';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
