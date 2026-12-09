@@ -21,6 +21,7 @@ import { db } from '@/firebase';
 import LogoBadge from '@/components/LogoBadge';
 
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+const MAX_MEDICATION_NOTIFICATION_ID = 1_000_000_000;
 type Weekday = (typeof weekdays)[number];
 type TimingMode = 'common' | 'custom';
 
@@ -167,8 +168,8 @@ function createNotificationId(value: string, reservedIds: Set<number>) {
   for (const character of value) {
     hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
   }
-  let id = (hash >>> 0) % 2147483647 + 1;
-  while (reservedIds.has(id)) id = id === 2147483647 ? 1 : id + 1;
+  let id = (hash >>> 0) % MAX_MEDICATION_NOTIFICATION_ID + 1;
+  while (reservedIds.has(id)) id = id === MAX_MEDICATION_NOTIFICATION_ID ? 1 : id + 1;
   reservedIds.add(id);
   return id;
 }
@@ -615,7 +616,7 @@ export default function MedicationManagement() {
     setDeletingMedicationId(medication.id);
     setError('');
     try {
-      if (Capacitor.isNativePlatform()) {
+      if (Capacitor.isNativePlatform() && (medication.hasTimings || medication.nativeAlarmIds.length > 0)) {
         await cancelMedicationNotifications(user.uid, medication);
       }
       await deleteDoc(doc(db, 'users', user.uid, 'medications', medication.id));
@@ -788,13 +789,22 @@ export default function MedicationManagement() {
             aria-expanded={isFormOpen}
             aria-controls="add-medication-form"
             onClick={() => {
-              setIsFormOpen((isOpen) => !isOpen);
               setError('');
+              if (isFormOpen) {
+                setIsFormOpen(false);
+                setMedicationName('');
+                return;
+              }
+              setIsFormOpen(true);
             }}
-            className="mt-8 inline-flex items-center justify-center gap-2 rounded-full bg-[#c97b76] px-6 py-3.5 text-sm font-medium text-white shadow-sm transition hover:bg-[#b96d68] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c97b76] focus-visible:ring-offset-2"
+            className={`mt-8 inline-flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-medium shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c97b76] focus-visible:ring-offset-2 ${
+              isFormOpen
+                ? 'border border-[#d8ccc2] bg-white/80 text-[#6b655d] hover:border-[#c97b76] hover:text-[#c97b76]'
+                : 'bg-[#c97b76] text-white hover:bg-[#b96d68]'
+            }`}
           >
-            <Plus className="h-4 w-4" />
-            Add Medication
+            {isFormOpen ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+            {isFormOpen ? 'Cancel' : 'Add Medication'}
           </button>
 
           {isFormOpen && (
@@ -903,6 +913,16 @@ export default function MedicationManagement() {
                           </button>
                         </>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(medication)}
+                        disabled={deletingMedicationId === medication.id}
+                        aria-label={`Delete ${medication.name}`}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#e8a5a0]/50 bg-[#fff9f5] px-3 py-2 text-xs font-medium text-[#9c514c] transition-colors hover:border-[#c97b76] hover:bg-[#fff4f1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c97b76] disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        {deletingMedicationId === medication.id ? 'Deleting...' : 'Delete'}
+                      </button>
                     </div>
 
                     {medication.hasTimings && (
@@ -943,15 +963,6 @@ export default function MedicationManagement() {
                             className="rounded-full border border-[#d8ccc2] bg-white/80 px-4 py-2 text-xs font-medium text-[#4a4540] transition-colors hover:border-[#c97b76] hover:text-[#c97b76] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c97b76]"
                           >
                             Edit Timings
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(medication)}
-                            disabled={deletingMedicationId === medication.id}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-[#e8a5a0]/50 bg-[#fff9f5] px-4 py-2 text-xs font-medium text-[#9c514c] transition-colors hover:border-[#c97b76] hover:bg-[#fff4f1] disabled:cursor-not-allowed disabled:opacity-60"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            {deletingMedicationId === medication.id ? 'Deleting...' : 'Delete Medication'}
                           </button>
                         </>
                       )}

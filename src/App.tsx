@@ -8,6 +8,7 @@ import Landing from '@/components/Landing';
 import AuthScreen from '@/components/AuthScreen';
 import Dashboard from '@/components/Dashboard';
 import AppointmentHub from '@/components/AppointmentHub';
+import AppointmentAlarm from '@/components/AppointmentAlarm';
 import DocumentScanner from '@/components/DocumentScanner';
 import MedicationManagement from '@/components/MedicationManagement';
 import MedicationAlarm from '@/components/MedicationAlarm';
@@ -17,6 +18,7 @@ import Onboarding from '@/components/Onboarding';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { db } from '@/firebase';
+import { APPOINTMENT_NOTIFICATION_CHANNEL_ID } from '@/services/appointmentNotifications';
 
 const INTRO_REVEAL_AT = 2700;
 
@@ -236,8 +238,18 @@ export default function App() {
           vibration: true,
           lights: true,
         });
+        await LocalNotifications.createChannel({
+          id: APPOINTMENT_NOTIFICATION_CHANNEL_ID,
+          name: 'Appointment Alarms Loud',
+          description: 'Loud appointment reminder alarms',
+          importance: 5,
+          visibility: 1,
+          sound: 'alarm.mp3',
+          vibration: true,
+          lights: true,
+        });
       } catch (permissionError) {
-        console.error('Unable to initialize Android medication alarm permissions:', permissionError);
+        console.error('Unable to initialize Android alarm permissions:', permissionError);
       }
     };
 
@@ -249,6 +261,7 @@ export default function App() {
       <BrowserRouter>
         <AppRoutes />
         <MedicationAlarm />
+        <AppointmentAlarm />
       </BrowserRouter>
     </AuthProvider>
   );

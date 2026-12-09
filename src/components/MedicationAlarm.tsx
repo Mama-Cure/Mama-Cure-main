@@ -129,6 +129,7 @@ export default function MedicationAlarm() {
   const medicationsRef = useRef<ScheduledMedication[]>([]);
   const triggeredKeysRef = useRef<Set<string>>(new Set());
   const alarmAudioRef = useRef<HTMLAudioElement | null>(null);
+  const browserNotificationsRef = useRef<Map<string, Notification>>(new Map());
   const [triggeredKeys, setTriggeredKeys] = useState<Set<string>>(new Set());
   const [historyReady, setHistoryReady] = useState(false);
   const [activeAlarms, setActiveAlarms] = useState<ActiveAlarm[]>([]);
@@ -202,6 +203,8 @@ export default function MedicationAlarm() {
   useEffect(() => {
     medicationsRef.current = [];
     setActiveAlarms([]);
+    for (const notification of browserNotificationsRef.current.values()) notification.close();
+    browserNotificationsRef.current.clear();
     setListenerError('');
     if (!userId) return;
 
@@ -209,7 +212,7 @@ export default function MedicationAlarm() {
     return onSnapshot(
       medicationsQuery,
       (snapshot) => {
-        medicationsRef.current = snapshot.docs.flatMap((medicationDoc) => {
+        const medications = snapshot.docs.flatMap((medicationDoc) => {
           const data = medicationDoc.data();
           if (typeof data.name !== 'string') return [];
           return [{
@@ -225,6 +228,14 @@ export default function MedicationAlarm() {
             customTimes: getCustomTimes(data.customTimes),
           }];
         });
+        medicationsRef.current = medications;
+        const medicationIds = new Set(medications.map(({ id }) => id));
+        for (const alarm of activeAlarmsRef.current) {
+          if (medicationIds.has(alarm.medicationId)) continue;
+          browserNotificationsRef.current.get(alarm.key)?.close();
+          browserNotificationsRef.current.delete(alarm.key);
+        }
+        setActiveAlarms((alarms) => alarms.filter(({ medicationId }) => medicationIds.has(medicationId)));
         setListenerError('');
       },
       (error) => {
@@ -362,7 +373,16 @@ export default function MedicationAlarm() {
         if (typeof window !== 'undefined' && 'Notification' in window) {
           try {
             if (window.Notification.permission === 'granted') {
-              new window.Notification(medication.name, { body: `Scheduled time: ${formatTime(time)}` });
+              const browserNotification = new window.Notification(medication.name, {
+                body: `Scheduled time: ${formatTime(time)}`,
+                tag: key,
+              });
+              browserNotificationsRef.current.set(key, browserNotification);
+              browserNotification.addEventListener('close', () => {
+                if (browserNotificationsRef.current.get(key) === browserNotification) {
+                  browserNotificationsRef.current.delete(key);
+                }
+              });
             }
           } catch (notificationError) {
             console.warn('Medication notification could not be displayed.', notificationError);
@@ -432,6 +452,8 @@ export default function MedicationAlarm() {
 
   const dismissAlarm = (alarm: ActiveAlarm) => {
     setActiveAlarms((alarms) => alarms.filter((activeAlarm) => activeAlarm.key !== alarm.key));
+    browserNotificationsRef.current.get(alarm.key)?.close();
+    browserNotificationsRef.current.delete(alarm.key);
     const alarmUserId = alarm.userId || userId;
     if (alarmUserId) {
       void cancelAlarmNotifications(alarmUserId, alarm.key, alarm.notificationId).catch((error: unknown) => {

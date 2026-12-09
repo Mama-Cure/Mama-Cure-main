@@ -553,7 +553,7 @@ const MEAL_RESPONSE_SCHEMA = {
   ],
 };
 
-async function callGeminiJson(
+export async function callGeminiJson(
   parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }>,
   schema: Record<string, unknown>,
   signal?: AbortSignal,

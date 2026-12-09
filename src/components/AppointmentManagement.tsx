@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { LocalNotifications } from '@capacitor/local-notifications';
 import {
   addDoc,
   collection,
@@ -13,10 +12,16 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { ArrowLeft, CalendarDays, Check, MapPin, Pencil, Plus, Stethoscope, Trash2 } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Check, MapPin, Pencil, Plus, Stethoscope, Trash2, Volume2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { db } from '@/firebase';
 import LogoBadge from '@/components/LogoBadge';
+import { MEDICATION_ALARM_TEST_EVENT } from '@/components/MedicationAlarm';
+import {
+  clearAppointmentNotifications,
+  scheduleAppointmentNotifications,
+  scheduleAppointmentTestNotification,
+} from '@/services/appointmentNotifications';
 
 export type AppointmentPrefill = {
   doctorName?: string;
@@ -46,78 +51,8 @@ const blankAppointment: AppointmentFields = {
   notes: '',
 };
 
-const APPOINTMENT_NOTIFICATION_CHANNEL_ID = 'appointment-day-reminders';
-const BROWSER_NOTIFICATION_STORAGE_PREFIX = 'appointment-day-notification:';
-
-function isAndroidNativePlatform() {
-  return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
-}
-
-function createAppointmentNotificationId(appointmentId: string) {
-  let hash = 2166136261;
-  for (const character of appointmentId) {
-    hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
-  }
-  return (hash >>> 0) % 2147483647 + 1;
-}
-
-function getLocalDateKey(date: Date) {
-  return [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, '0'),
-    String(date.getDate()).padStart(2, '0'),
-  ].join('-');
-}
-
 function getAppointmentDateTime(appointment: Appointment) {
   return new Date(`${appointment.date}T${appointment.time}`).getTime();
-}
-
-async function clearAppointmentDayNotification(appointmentId: string) {
-  if (!isAndroidNativePlatform()) return;
-
-  const notificationId = createAppointmentNotificationId(appointmentId);
-  const [pending, delivered] = await Promise.all([
-    LocalNotifications.getPending(),
-    LocalNotifications.getDeliveredNotifications(),
-  ]);
-  if (pending.notifications.some(({ id }) => id === notificationId)) {
-    await LocalNotifications.cancel({ notifications: [{ id: notificationId }] });
-  }
-  if (delivered.notifications.some(({ id }) => id === notificationId)) {
-    await LocalNotifications.removeDeliveredNotificationsById({ ids: [notificationId] });
-  }
-}
-
-async function scheduleAppointmentDayNotification(
-  appointmentId: string,
-  appointment: AppointmentFields,
-) {
-  if (!isAndroidNativePlatform()) return;
-
-  await clearAppointmentDayNotification(appointmentId);
-  const appointmentMidnight = new Date(`${appointment.date}T00:00:00`);
-  if (Number.isNaN(appointmentMidnight.getTime()) || appointmentMidnight.getTime() <= Date.now()) return;
-
-  await LocalNotifications.createChannel({
-    id: APPOINTMENT_NOTIFICATION_CHANNEL_ID,
-    name: 'Appointment Reminders',
-    description: 'Standard reminders for appointments scheduled today',
-    importance: 3,
-    visibility: 1,
-  });
-  await LocalNotifications.schedule({
-    notifications: [{
-      id: createAppointmentNotificationId(appointmentId),
-      title: 'Appointment Today',
-      body: `You have an appointment today with ${appointment.doctorName} at ${formatAppointmentTime(appointment.date, appointment.time)}`,
-      schedule: { at: appointmentMidnight },
-      channelId: APPOINTMENT_NOTIFICATION_CHANNEL_ID,
-      ongoing: false,
-      autoCancel: true,
-      extra: { appointmentId },
-    }],
-  });
 }
 
 function formatAppointmentDate(date: string) {
@@ -249,7 +184,6 @@ export default function AppointmentManagement({
   const prefilledLocation = initialValues?.location;
   const { user } = useAuth();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
-  const [appointmentsForUserId, setAppointmentsForUserId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [formValues, setFormValues] = useState<AppointmentFields>({
@@ -266,7 +200,6 @@ export default function AppointmentManagement({
   useEffect(() => {
     if (!user) {
       setAppointments([]);
-      setAppointmentsForUserId(null);
       setIsLoading(false);
       return;
     }
@@ -303,7 +236,6 @@ export default function AppointmentManagement({
           }];
         });
         setAppointments(userAppointments);
-        setAppointmentsForUserId(user.uid);
         setIsLoading(false);
       },
       (loadError) => {
@@ -322,34 +254,6 @@ export default function AppointmentManagement({
     }));
     setIsFormOpen(true);
   }, [prefilledDoctorName, prefilledLocation]);
-
-  useEffect(() => {
-    if (isLoading || !user || appointmentsForUserId !== user.uid || Capacitor.isNativePlatform()) return;
-    if (typeof window === 'undefined' || !('Notification' in window)) return;
-    if (window.Notification.permission !== 'granted') return;
-
-    const today = getLocalDateKey(new Date());
-    const todaysAppointments = appointments.filter(
-      (appointment) => appointment.date === today && !appointment.completed,
-    );
-    if (todaysAppointments.length === 0) return;
-
-    const storageKey = `${BROWSER_NOTIFICATION_STORAGE_PREFIX}${user.uid}:${today}`;
-    try {
-      if (window.localStorage.getItem(storageKey)) return;
-      new window.Notification('Appointments Today', {
-        body: todaysAppointments.length === 1
-          ? 'You have an appointment scheduled for today.'
-          : `You have ${todaysAppointments.length} appointments scheduled for today.`,
-        tag: storageKey,
-      });
-      window.localStorage.setItem(storageKey, 'shown');
-    } catch (notificationError) {
-      setError(
-        `Unable to show appointment notification: ${notificationError instanceof Error ? notificationError.message : 'Please check browser notification settings.'}`,
-      );
-    }
-  }, [appointments, appointmentsForUserId, isLoading, user]);
 
   const updateFormValue = (field: keyof AppointmentFields, value: string) => {
     setFormValues((current) => ({ ...current, [field]: value }));
@@ -386,6 +290,7 @@ export default function AppointmentManagement({
       if (editingAppointmentId) {
         await updateDoc(doc(db, 'users', user.uid, 'appointments', editingAppointmentId), {
           ...values,
+          notificationIds: [],
           updatedAt: serverTimestamp(),
         });
       } else {
@@ -393,16 +298,20 @@ export default function AppointmentManagement({
           userId: user.uid,
           ...values,
           completed: false,
+          notificationIds: [],
           createdAt: serverTimestamp(),
         });
         appointmentId = appointmentRef.id;
       }
 
       try {
-        if (appointmentId) await scheduleAppointmentDayNotification(appointmentId, values);
+        if (appointmentId) {
+          const notificationIds = await scheduleAppointmentNotifications(user.uid, appointmentId, values);
+          await updateDoc(doc(db, 'users', user.uid, 'appointments', appointmentId), { notificationIds });
+        }
       } catch (notificationError) {
         setError(
-          `Appointment saved, but its day-of notification could not be scheduled: ${notificationError instanceof Error ? notificationError.message : 'Please try again.'}`,
+          `Appointment saved, but its alarm could not be fully scheduled: ${notificationError instanceof Error ? notificationError.message : 'Please try again.'}`,
         );
       }
       resetForm();
@@ -435,9 +344,10 @@ export default function AppointmentManagement({
     setUpdatingAppointmentId(appointment.id);
     setError('');
     try {
-      await clearAppointmentDayNotification(appointment.id);
+      await clearAppointmentNotifications(user.uid, appointment.id);
       await updateDoc(doc(db, 'users', user.uid, 'appointments', appointment.id), {
         completed: true,
+        notificationIds: [],
         completedAt: serverTimestamp(),
       });
     } catch (updateError) {
@@ -457,13 +367,53 @@ export default function AppointmentManagement({
     setDeletingAppointmentId(appointment.id);
     setError('');
     try {
-      await clearAppointmentDayNotification(appointment.id);
+      await clearAppointmentNotifications(user.uid, appointment.id);
       await deleteDoc(doc(db, 'users', user.uid, 'appointments', appointment.id));
       if (editingAppointmentId === appointment.id) resetForm();
     } catch (deleteError) {
       setError(`Unable to delete appointment: ${deleteError instanceof Error ? deleteError.message : 'Please try again.'}`);
     } finally {
       setDeletingAppointmentId(null);
+    }
+  };
+
+  const handleTestAlarm = async () => {
+    setError('');
+    window.dispatchEvent(new Event(MEDICATION_ALARM_TEST_EVENT));
+
+    if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android') {
+      if (!user) {
+        setError('You must be signed in to test the appointment notification.');
+        return;
+      }
+      try {
+        await scheduleAppointmentTestNotification(user.uid);
+      } catch (testError) {
+        setError(`The ringtone played, but the test notification could not be scheduled: ${
+          testError instanceof Error ? testError.message : 'Please try again.'
+        }`);
+      }
+      return;
+    }
+
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      setError('The ringtone played, but browser notifications are not available here.');
+      return;
+    }
+    try {
+      let permission = window.Notification.permission;
+      if (permission === 'default') permission = await window.Notification.requestPermission();
+      if (permission !== 'granted') {
+        setError('The ringtone played, but browser notification permission is not enabled.');
+        return;
+      }
+      new window.Notification('Test Alarm', {
+        body: 'Your appointment alarm sound is working.',
+      });
+    } catch (testError) {
+      setError(`The ringtone played, but the test notification could not be shown: ${
+        testError instanceof Error ? testError.message : 'Please check notification settings.'
+      }`);
     }
   };
 
@@ -482,14 +432,24 @@ export default function AppointmentManagement({
 
       <header className="relative z-10 flex items-center justify-between gap-4 px-6 py-6 sm:px-12">
         <LogoBadge className="h-12" />
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex shrink-0 items-center gap-2 rounded-full border border-[#d8ccc2] bg-white/80 px-4 py-2.5 text-sm font-medium text-[#4a4540] backdrop-blur transition-colors hover:border-[#c97b76] hover:text-[#c97b76] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c97b76]"
-        >
-          <ArrowLeft className="h-4 w-4" strokeWidth={1.7} />
-          <span>Back to appointment options</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleTestAlarm()}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#d8ccc2] bg-white/70 px-3 py-2 text-xs font-medium text-[#6b655d] backdrop-blur transition-colors hover:border-[#c97b76] hover:text-[#c97b76] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c97b76]"
+          >
+            <Volume2 className="h-3.5 w-3.5" />
+            Test Alarm
+          </button>
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex shrink-0 items-center gap-2 rounded-full border border-[#d8ccc2] bg-white/80 px-4 py-2.5 text-sm font-medium text-[#4a4540] backdrop-blur transition-colors hover:border-[#c97b76] hover:text-[#c97b76] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c97b76]"
+          >
+            <ArrowLeft className="h-4 w-4" strokeWidth={1.7} />
+            <span>Back to appointment options</span>
+          </button>
+        </div>
       </header>
 
       <main className="relative z-10 px-6 pb-16 pt-6 sm:px-12">
