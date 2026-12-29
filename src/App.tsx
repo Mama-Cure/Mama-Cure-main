@@ -13,6 +13,7 @@ import DocumentScanner from '@/components/DocumentScanner';
 import MedicationManagement from '@/components/MedicationManagement';
 import MedicationAlarm from '@/components/MedicationAlarm';
 import NutritionTracking from '@/components/NutritionTracking';
+import MealSuggestions from '@/components/MealSuggestions';
 import FatigueMoodTrackerScreen from '@/components/MOOD TRACKING AND FATIGUE/FatigueMoodTrackerScreen';
 import Onboarding from '@/components/Onboarding';
 import ProtectedRoute from '@/components/ProtectedRoute';
@@ -200,6 +201,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute hasCompletedOnboarding={hasCompletedOnboarding}>
             <NutritionTracking />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/meal-suggestions"
+        element={
+          <ProtectedRoute hasCompletedOnboarding={hasCompletedOnboarding}>
+            <MealSuggestions />
           </ProtectedRoute>
         }
       />

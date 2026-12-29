@@ -431,6 +431,14 @@ export default function NutritionTracking() {
 
               <button
                 type="button"
+                onClick={() => navigate('/meal-suggestions')}
+                className="inline-flex items-center justify-center rounded-full border border-[#c97b76] bg-white px-5 py-2.5 text-sm font-medium text-[#c97b76] transition-colors hover:bg-[#f7e8e0]"
+              >
+                Suggest meals for me
+              </button>
+
+              <button
+                type="button"
                 onClick={() => openNewMealModal()}
                 className="inline-flex items-center justify-center gap-2 rounded-full bg-[#c97b76] px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-[#b96d68]"
               >
